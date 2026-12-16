@@ -973,6 +973,11 @@ it("workspace tabs give a diff the chat width and restore the composer", async (
     await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Chat", exact: true }));
     await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    await userEvent.click(page.getByTestId("composer-editor"));
+    await userEvent.keyboard("{Control>}{Tab}{/Control}");
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    await userEvent.keyboard("{Control>}{Tab}{/Control}");
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
     const tabBar = document.querySelector("[data-right-panel-tabbar]")!;
     const toggle = page.getByRole("button", { name: "Show file explorer", exact: true }).element();
     const toggleRight = toggle.getBoundingClientRect().right;

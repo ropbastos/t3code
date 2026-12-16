@@ -73,6 +73,7 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  use,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -81,6 +82,9 @@ import {
   useState,
 } from "react";
 
+import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { WorkspaceTabSwitcher } from "./WorkspaceTabSwitcher";
+import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -1070,6 +1074,49 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
   event.preventDefault();
 }
 
+function useTabTitle(
+  surface: RightPanelSurface,
+  environmentId: EnvironmentId | null,
+  fallback: string,
+) {
+  const sideChatShell = useQuietThreadShell(
+    surface.kind === "thread" && environmentId !== null
+      ? scopeThreadRef(environmentId, surface.threadId)
+      : null,
+  );
+  const title =
+    sideChatShell === null
+      ? fallback
+      : sideChatShell.lineage.sideChat === true
+        ? sideChatShell.title
+        : formatSubagentDisplayTitle(sideChatShell.title);
+  return { title, sideChatShell };
+}
+
+function SwitcherLabel({
+  surface,
+  environmentId,
+  fallback,
+}: {
+  surface: RightPanelSurface;
+  environmentId: EnvironmentId | null;
+  fallback: string;
+}) {
+  const { title } = useTabTitle(surface, environmentId, fallback);
+  const folder =
+    surface.kind === "file" ? surface.relativePath.slice(0, -(fallback.length + 1)) : "";
+  return (
+    <>
+      <span className="min-w-0 truncate font-medium">{title}</span>
+      {folder ? (
+        <span dir="rtl" className="ml-auto max-w-[46%] shrink-0 truncate text-xs opacity-75">
+          <bdi dir="ltr">{folder}</bdi>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 // Stable handlers and per-tab values let the compiler reuse tabs across parent renders.
 function RightPanelTab(
   props: RightPanelTabHandlers & {
@@ -1126,17 +1173,7 @@ function RightPanelTab(
       strip.style.removeProperty("--selected-tab-drag-transform");
     };
   }, [groupTranslation, tabListRef]);
-  const sideChatShell = useQuietThreadShell(
-    surface.kind === "thread" && props.environmentId !== null
-      ? scopeThreadRef(props.environmentId, surface.threadId)
-      : null,
-  );
-  const title =
-    sideChatShell === null
-      ? props.title
-      : sideChatShell.lineage.sideChat === true
-        ? sideChatShell.title
-        : formatSubagentDisplayTitle(sideChatShell.title);
+  const { title, sideChatShell } = useTabTitle(surface, props.environmentId, props.title);
   const sideChatState = sideChatTabState(sideChatShell);
   const subagentsTabState =
     surface.kind !== "subagents" ||
@@ -1299,6 +1336,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
+  const backgroundThread = use(BackgroundThreadContext);
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -2038,6 +2076,50 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     <>
       {tabBar}
       {props.workspaceTabs.chatActive ? null : panel}
+      {!backgroundThread && props.selectionScope ? (
+        <WorkspaceTabSwitcher
+          scope={props.selectionScope}
+          activeId={props.activeSurfaceId}
+          surfaces={props.surfaces}
+          blockingLayers={LAUNCHER_SHORTCUT_BLOCKING_LAYERS}
+          onSelect={(surface) => {
+            if (surface) {
+              onActivateTab(surface, false);
+            } else {
+              props.workspaceTabs?.showChat();
+              requestWorkspaceContentFocus(view.document);
+            }
+          }}
+          renderSurface={(surface) => {
+            const favicon = previewFaviconOf(surface, props.previewSessions, props.desktopByTabId);
+            return (
+              <>
+                <span className="relative flex size-3.5 shrink-0 items-center justify-center">
+                  <SurfaceIcon
+                    surface={surface}
+                    previewUrl={favicon.url}
+                    previewCapturedUrl={favicon.capturedUrl}
+                    theme={resolvedTheme}
+                    environmentId={props.environmentId}
+                    pullRequestStatusSeed={props.pullRequestStatusSeeds?.[surface.id]}
+                    subagentsStatus={props.subagentsStatus}
+                  />
+                </span>
+                <SwitcherLabel
+                  surface={surface}
+                  environmentId={props.environmentId}
+                  fallback={surfaceTitle(
+                    surface,
+                    props.previewSessions,
+                    props.terminalLabelsById,
+                    messages,
+                  )}
+                />
+              </>
+            );
+          }}
+        />
+      ) : null}
     </>
   ) : (
     panel

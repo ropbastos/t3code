@@ -10,6 +10,8 @@ This branch builds a custom frontend for the official T3 Code desktop app. Use t
 
 Chat stays first in each thread. The tree button beside the tabs opens a resizable workspace explorer. Single-click to preview a file and double-click to keep it. Click Chat to return to the conversation. The desktop app remembers the explorer setting.
 
+Press Ctrl+Tab to return to the previous tab in the current thread. Hold Ctrl for a moment to see the list, then press Tab or Shift+Tab to move through it. Release Ctrl to switch or press Esc to cancel. The list follows recent use during this session and leaves the tab strip in place.
+
 ## TypeScript
 
 If the helper already runs automatically with T3 Code, no setup is needed. Otherwise, double-click `TypeScript.command` on macOS or run `node apps/web/personal/types.mjs --t3-workspace` from the repository root. Leave the terminal open. Stop a manually started helper with Ctrl-C before rebuilding and relaunch after the build.
