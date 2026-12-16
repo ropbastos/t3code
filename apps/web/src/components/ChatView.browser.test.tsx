@@ -973,11 +973,29 @@ it("workspace tabs give a diff the chat width and restore the composer", async (
     await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Chat", exact: true }));
     await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    const tabBar = document.querySelector("[data-right-panel-tabbar]")!;
+    const toggle = page.getByRole("button", { name: "Show file explorer", exact: true }).element();
+    const toggleRight = toggle.getBoundingClientRect().right;
+    const checkExplorerLayout = () => {
+      const bar = tabBar.getBoundingClientRect();
+      const tree = page
+        .getByLabelText("File explorer", { exact: true })
+        .element()
+        .getBoundingClientRect();
+      expect(tree.top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(tree.right).toBeCloseTo(bar.right, 0);
+      expect(bar.width).toBeCloseTo(width, 0);
+      expect(toggle.getBoundingClientRect().right).toBeCloseTo(toggleRight, 0);
+      expect(document.querySelector("[data-right-panel-toggle]")).toBeNull();
+      expect(document.querySelector('[aria-label="Toggle terminal drawer"]')).toBeNull();
+    };
     await userEvent.click(page.getByRole("button", { name: "Show file explorer", exact: true }));
     await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
+    checkExplorerLayout();
     await userEvent.click(page.getByText("Diff", { exact: true }));
     await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
     await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    checkExplorerLayout();
   } finally {
     style.remove();
     localStorage.removeItem("personal.workspaceTree");

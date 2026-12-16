@@ -3973,12 +3973,14 @@ export default function ChatView(props: ChatViewProps) {
     <PanelLayoutControls
       {...panelToggleControlProps}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      showTerminalControl={!workspaceTabs}
+      showRightPanelControl={!workspaceTabs}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
-  const panelLayoutControls = (
+  const panelLayoutControls = workspaceTabs ? null : (
     <WorkspaceTitlebarControls
-      showMaximizeControl={!workspaceTabs && !shouldUsePlanSidebarSheet}
+      showMaximizeControl={!shouldUsePlanSidebarSheet}
       rightPanelOpen={rightPanelOpen}
       animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
@@ -4007,8 +4009,10 @@ export default function ChatView(props: ChatViewProps) {
     <div
       ref={setWorkspaceLayoutElement}
       className={cn(
-        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
-        workspaceTabs && "flex-col",
+        "relative min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
+        workspaceTabs
+          ? "grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)]"
+          : "flex",
       )}
     >
       {embedded ? null : (
@@ -4043,22 +4047,23 @@ export default function ChatView(props: ChatViewProps) {
               isElectron
                 ? cn(
                     "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
-                    reserveTitleBarControlInset &&
+                    !workspaceTabs &&
+                      reserveTitleBarControlInset &&
                       !inlineRightPanelOwnsTitleBar &&
                       "wco:pr-(--workspace-native-controls-inset)",
                   )
                 : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+              !workspaceTabs && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
-            {isElectron && rightPanelControlsAtRoot ? (
+            {isElectron && !workspaceTabs && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
                 className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+            {!workspaceTabs && inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
@@ -4744,9 +4749,14 @@ export default function ChatView(props: ChatViewProps) {
               ? {
                   chatActive: !rightPanelOpen,
                   showChat: closePreviewPanelStable,
-                  explorer: activeWorkspaceRoot ? (
-                    <ExplorerButton open={showTree} toggle={() => setShowTree(!showTree)} />
-                  ) : null,
+                  controls: (
+                    <>
+                      {!rightPanelOpen ? panelToggleControls : null}
+                      {activeWorkspaceRoot ? (
+                        <ExplorerButton open={showTree} toggle={() => setShowTree(!showTree)} />
+                      ) : null}
+                    </>
+                  ),
                 }
               : undefined
           }
@@ -4820,6 +4830,18 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
+      {workspaceTabs && showTree && activeWorkspaceRoot ? (
+        <WorkspaceExplorer
+          key={activeThreadKey}
+          environmentId={environmentId}
+          cwd={activeWorkspaceRoot}
+          projectName={activeProject?.title ?? activeWorkspaceRoot}
+          surface={activeRightPanelSurface}
+          onOpenFile={openFileSurfaceStable}
+          workspaceMutationId={workspaceMutationId}
+        />
+      ) : null}
+
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}
@@ -4847,20 +4869,7 @@ export default function ChatView(props: ChatViewProps) {
       checkpointScopes={serverProjection?.checkpointScopes}
     >
       <ExplorerContext.Provider value={workspaceTabs && !!activeWorkspaceRoot}>
-        <div className={workspaceTabs ? "flex min-h-0 min-w-0 flex-1" : "contents"}>
-          {content}
-          {workspaceTabs && showTree && activeWorkspaceRoot ? (
-            <WorkspaceExplorer
-              key={activeThreadKey}
-              environmentId={environmentId}
-              cwd={activeWorkspaceRoot}
-              projectName={activeProject?.title ?? activeWorkspaceRoot}
-              surface={activeRightPanelSurface}
-              onOpenFile={openFileSurfaceStable}
-              workspaceMutationId={workspaceMutationId}
-            />
-          ) : null}
-        </div>
+        {content}
       </ExplorerContext.Provider>
     </FileMetadataThreadProvider>
   );

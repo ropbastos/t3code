@@ -143,7 +143,7 @@ export interface RightPanelTabsHandle {
 }
 
 export interface RightPanelTabsProps {
-  workspaceTabs?: { chatActive: boolean; showChat: () => void; explorer: ReactNode } | undefined;
+  workspaceTabs?: { chatActive: boolean; showChat: () => void; controls: ReactNode } | undefined;
   ref?: Ref<RightPanelTabsHandle>;
   mode: PreviewPanelMode;
   maximized?: boolean;
@@ -1720,10 +1720,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls && !props.workspaceTabs
+            ? "pr-28"
+            : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.workspaceTabs && "order-first border-b border-border/60",
+          props.workspaceTabs && "order-first col-span-full min-w-0 border-b border-border/60",
           props.mode === "inline" &&
             (props.maximized || props.workspaceTabs) &&
             COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
@@ -1950,12 +1952,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
-        {props.workspaceTabs?.explorer}
+        {props.workspaceTabs?.controls}
         {props.layoutControls}
-        {ownsDesktopTitleBar && !props.layoutControls ? (
+        {ownsDesktopTitleBar && !props.layoutControls && !props.workspaceTabs ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}
-        {ownsDesktopTitleBar ? (
+        {ownsDesktopTitleBar && !props.workspaceTabs ? (
           <span
             aria-hidden
             className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"

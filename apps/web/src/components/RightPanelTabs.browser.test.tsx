@@ -236,7 +236,7 @@ it("keeps the same strip while switching between chat and a workspace tab", asyn
   const renderTabs = (chatActive: boolean) => (
     <RightPanelTabs
       {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
-      workspaceTabs={{ chatActive, showChat, explorer: <button>Files</button> }}
+      workspaceTabs={{ chatActive, showChat, controls: <button>Files</button> }}
       activeSurfaceId={chatActive ? null : "diff"}
       onActivate={activate}
       maximized
