@@ -1008,7 +1008,7 @@ it("workspace tabs give a diff the chat width and restore the composer", async (
   }
 });
 
-it("docks thread details at full height and centers chat between it and the sidebar", async () => {
+it("docks thread details beside the header and chat and centers chat between it and the sidebar", async () => {
   const style = document.createElement("style");
   style.textContent = appCss;
   document.head.append(style);
@@ -1039,7 +1039,13 @@ it("docks thread details at full height and centers chat between it and the side
       const panel = document
         .querySelector("[data-thread-details-panel='inline']")!
         .getBoundingClientRect();
-      expect(panel.top).toBeCloseTo(canvas.top, 0);
+      const column = document.querySelector("[data-chat-column]")!.getBoundingClientRect();
+      const header = document.querySelector("[data-chat-header]")!;
+      expect(panel.top).toBeCloseTo(column.top, 0);
+      expect(header.getBoundingClientRect().top).toBeCloseTo(column.top, 0);
+      expect(getComputedStyle(header).paddingInlineEnd).not.toBe(
+        getComputedStyle(header).paddingInlineStart,
+      );
       expect(panel.bottom).toBeCloseTo(canvas.bottom, 0);
       expect(panel.right).toBeCloseTo(canvas.right, 0);
       const lane = document.querySelector(".chat-content-lane")!.getBoundingClientRect();
