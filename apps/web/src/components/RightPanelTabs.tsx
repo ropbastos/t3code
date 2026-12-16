@@ -143,6 +143,7 @@ export interface RightPanelTabsHandle {
 }
 
 export interface RightPanelTabsProps {
+  workspaceTabs?: { chatActive: boolean; showChat: () => void; explorer: ReactNode } | undefined;
   ref?: Ref<RightPanelTabsHandle>;
   mode: PreviewPanelMode;
   maximized?: boolean;
@@ -1714,51 +1715,31 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
   };
 
-  return (
-    <PreviewPanelShell
-      workspaceArea
-      workspaceFocusKey={`panel:${props.environmentId}:${props.activeSurfaceId ?? "empty"}`}
-      workspaceLabel={
-        focusedSurface
-          ? gt`Workspace panel: ${{
-              title: surfaceTitle(
-                focusedSurface,
-                props.previewSessions,
-                props.terminalLabelsById,
-                messages,
-              ),
-            }}`
-          : gt`Workspace panel`
-      }
-      mode={props.mode}
-      {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
-      {...(props.open !== undefined ? { open: props.open } : {})}
-      {...(props.restoreFocusOnUnmount
-        ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
-        : {})}
-      {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
-      {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
-      {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
-      onMouseDown={preventThumbButtonFocus}
-      onMouseUp={(event) =>
-        takeThumbButtonNavigation(
-          event,
-          focusedSurface?.kind === "preview"
-            ? (action) => dispatchPreviewAction(action, view)
-            : undefined,
-        )
-      }
-    >
+  const tabBar = (
+    <>
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
           props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          props.workspaceTabs && "order-first border-b border-border/60",
+          props.mode === "inline" &&
+            (props.maximized || props.workspaceTabs) &&
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         data-right-panel-tabbar
       >
+        {props.workspaceTabs ? (
+          <button
+            type="button"
+            aria-pressed={props.workspaceTabs.chatActive}
+            className="shrink-0 rounded-md px-3 py-1 text-sm text-muted-foreground hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground [-webkit-app-region:no-drag]"
+            onClick={props.workspaceTabs.showChat}
+          >
+            {gt`Chat`}
+          </button>
+        ) : null}
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
             radius="none"
@@ -1969,6 +1950,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
+        {props.workspaceTabs?.explorer}
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
@@ -1980,6 +1962,44 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           />
         ) : null}
       </div>
+    </>
+  );
+  const panel = (
+    <PreviewPanelShell
+      workspaceArea
+      workspaceFocusKey={`panel:${props.environmentId}:${props.activeSurfaceId ?? "empty"}`}
+      workspaceLabel={
+        focusedSurface
+          ? gt`Workspace panel: ${{
+              title: surfaceTitle(
+                focusedSurface,
+                props.previewSessions,
+                props.terminalLabelsById,
+                messages,
+              ),
+            }}`
+          : gt`Workspace panel`
+      }
+      mode={props.mode}
+      {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
+      {...(props.open !== undefined ? { open: props.open } : {})}
+      {...(props.restoreFocusOnUnmount
+        ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
+        : {})}
+      {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
+      {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
+      {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
+      onMouseDown={preventThumbButtonFocus}
+      onMouseUp={(event) =>
+        takeThumbButtonNavigation(
+          event,
+          focusedSurface?.kind === "preview"
+            ? (action) => dispatchPreviewAction(action, view)
+            : undefined,
+        )
+      }
+    >
+      {props.workspaceTabs ? null : tabBar}
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
@@ -2011,6 +2031,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
       </div>
     </PreviewPanelShell>
+  );
+  return props.workspaceTabs ? (
+    <>
+      {tabBar}
+      {props.workspaceTabs.chatActive ? null : panel}
+    </>
+  ) : (
+    panel
   );
 }
 

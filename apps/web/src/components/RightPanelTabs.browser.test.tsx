@@ -229,3 +229,28 @@ describe("preview file tab context menu", () => {
     expect(keptItems.some((item) => item.id === "keep-open")).toBe(false);
   });
 });
+
+it("keeps the same strip while switching between chat and a workspace tab", async () => {
+  const activate = vi.fn();
+  const showChat = vi.fn();
+  const renderTabs = (chatActive: boolean) => (
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      workspaceTabs={{ chatActive, showChat, explorer: <button>Files</button> }}
+      activeSurfaceId={chatActive ? null : "diff"}
+      onActivate={activate}
+      maximized
+    />
+  );
+  await using screen = await render(renderTabs(true));
+  const strip = document.querySelector("[data-right-panel-tabbar]");
+  expect(strip).toBeTruthy();
+  expect(document.querySelector("[data-right-panel-surface-content]")).toBeNull();
+  await userEvent.click(page.getByText("Diff", { exact: true }));
+  expect(activate).toHaveBeenCalledWith(DIFF_SURFACE);
+  await screen.rerender(renderTabs(false));
+  expect(document.querySelector("[data-right-panel-tabbar]")).toBe(strip);
+  expect(document.querySelector("[data-right-panel-surface-content]")).toBeTruthy();
+  await userEvent.click(page.getByText("Chat", { exact: true }));
+  expect(showChat).toHaveBeenCalledOnce();
+});

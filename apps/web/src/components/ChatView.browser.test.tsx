@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { ORCHESTRATION_V2_WS_METHODS, ThreadId, WS_METHODS } from "@t3tools/contracts";
@@ -933,4 +934,53 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("workspace tabs give a diff the chat width and restore the composer", async () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  localStorage.setItem("personal.workspaceTabs", "true");
+  try {
+    const thread = threadWithHistory("thread-personal-tabs", 1);
+    useRightPanelStore.getState().close(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    await page.viewport(1400, 900);
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    );
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+    await expect.element(page.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
+    const width = document.querySelector("[data-chat-column]")!.getBoundingClientRect().width;
+    act(() =>
+      useRightPanelStore.getState().open(scopeThreadRef(ENVIRONMENT_ID, thread.id), "diff"),
+    );
+
+    await vi.waitFor(() => {
+      const panel = document.querySelector("[data-right-panel-surface-content]");
+      expect(panel?.getBoundingClientRect().width).toBeGreaterThanOrEqual(width - 2);
+    });
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Chat", exact: true }));
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Show file explorer", exact: true }));
+    await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
+    await userEvent.click(page.getByText("Diff", { exact: true }));
+    await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+  } finally {
+    style.remove();
+    localStorage.removeItem("personal.workspaceTree");
+    localStorage.removeItem("personal.workspaceTabs");
+  }
 });

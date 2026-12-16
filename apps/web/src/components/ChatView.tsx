@@ -1,3 +1,4 @@
+import { useTypeNavigation } from "./files/typeNavigation";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -189,6 +190,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
+import { WorkspaceExplorer, ExplorerContext, ExplorerButton } from "./files/WorkspaceExplorer";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
@@ -1328,7 +1330,11 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = poppedOut
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+  const [useTabs] = useLocalStorage("personal.workspaceTabs", isElectron, Schema.Boolean);
+  const workspaceTabs = useTabs && !embedded && !!activeThreadRef;
+  const [showTree, setShowTree] = useLocalStorage("personal.workspaceTree", false, Schema.Boolean);
+  const shouldUsePlanSidebarSheet =
+    !workspaceTabs && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activeRightPanelSurface = rightPanelState.isOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
@@ -1361,7 +1367,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadKey,
     panelAnimationDurationMs,
   );
-  const rightPanelPresent = rightPanelPresence.present;
+  const rightPanelPresent = workspaceTabs || rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -1370,7 +1376,9 @@ export default function ChatView(props: ChatViewProps) {
     rightPanelPresence.value !== null && poppedOut
       ? withoutConversationSurfaces(rightPanelPresence.value)
       : rightPanelPresence.value;
-  const renderedRightPanelSurfaces = renderedRightPanelState?.surfaces ?? [];
+  const renderedRightPanelSurfaces = workspaceTabs
+    ? rightPanelState.surfaces
+    : (renderedRightPanelState?.surfaces ?? []);
   const renderedRightPanelSurface =
     renderedRightPanelSurfaces.find(
       (surface) => surface.id === renderedRightPanelState?.activeSurfaceId,
@@ -1382,7 +1390,7 @@ export default function ChatView(props: ChatViewProps) {
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+    !embedded && canMaximizeRightPanel && (workspaceTabs || rightPanelState.maximized === true);
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
@@ -2107,6 +2115,14 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
+  useTypeNavigation(
+    workspaceLayoutElement,
+    routeThreadRef,
+    workspaceTabs && isElectron && environmentId === hostEnvironmentId && !backgroundThread
+      ? activeWorkspaceRoot
+      : undefined,
+    activeRightPanelSurface,
+  );
   const activeTerminalLaunchContext =
     terminalUiLaunchContext?.threadId === activeThreadId ? terminalUiLaunchContext : null;
   const liveIsGitRepo = gitStatusQuery.data?.isRepo;
@@ -2850,6 +2866,7 @@ export default function ChatView(props: ChatViewProps) {
     toggleThreadPanelStable,
     shortcuts: rightPanelShortcuts,
   } = useRightPanelActions({
+    workspaceTabs,
     activeThreadRef,
     activeProject,
     activeRightPanelSurface,
@@ -3961,7 +3978,7 @@ export default function ChatView(props: ChatViewProps) {
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
-      showMaximizeControl={!shouldUsePlanSidebarSheet}
+      showMaximizeControl={!workspaceTabs && !shouldUsePlanSidebarSheet}
       rightPanelOpen={rightPanelOpen}
       animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
@@ -3989,7 +4006,10 @@ export default function ChatView(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
+        workspaceTabs && "flex-col",
+      )}
     >
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
@@ -3998,7 +4018,11 @@ export default function ChatView(props: ChatViewProps) {
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
-          rightPanelMaximized ? "w-0 flex-none" : "flex-1",
+          workspaceTabs && rightPanelOpen
+            ? "hidden"
+            : rightPanelMaximized
+              ? "w-0 flex-none"
+              : "flex-1",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
@@ -4715,7 +4739,18 @@ export default function ChatView(props: ChatViewProps) {
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}
-          open={rightPanelOpen}
+          workspaceTabs={
+            workspaceTabs
+              ? {
+                  chatActive: !rightPanelOpen,
+                  showChat: closePreviewPanelStable,
+                  explorer: activeWorkspaceRoot ? (
+                    <ExplorerButton open={showTree} toggle={() => setShowTree(!showTree)} />
+                  ) : null,
+                }
+              : undefined
+          }
+          open={workspaceTabs || rightPanelOpen}
           keybindings={keybindings}
           getShortcutContext={getShortcutContextStable}
           maximized={rightPanelMaximized}
@@ -4734,7 +4769,11 @@ export default function ChatView(props: ChatViewProps) {
           surfaces={renderedRightPanelSurfaces}
           selectionScope={activeThreadKey}
           environmentId={activeThreadRef.environmentId}
-          activeSurfaceId={renderedRightPanelSurface?.id ?? null}
+          activeSurfaceId={
+            workspaceTabs
+              ? (activeRightPanelSurface?.id ?? null)
+              : (renderedRightPanelSurface?.id ?? null)
+          }
           pendingSurfaceIds={pendingFileSurfaceIds}
           previewSessions={activePreviewState.sessions}
           desktopByTabId={activePreviewState.desktopByTabId}
@@ -4759,7 +4798,7 @@ export default function ChatView(props: ChatViewProps) {
           onDuplicateBrowser={duplicateBrowserSurfaceStable}
           onAddTerminal={addTerminalSurfaceStable}
           onAddDiff={addDiffSurfaceStable}
-          onAddFiles={addFilesSurfaceStable}
+          onAddFiles={workspaceTabs ? () => setShowTree(true) : addFilesSurfaceStable}
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
@@ -4807,7 +4846,22 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <ExplorerContext.Provider value={workspaceTabs && !!activeWorkspaceRoot}>
+        <div className={workspaceTabs ? "flex min-h-0 min-w-0 flex-1" : "contents"}>
+          {content}
+          {workspaceTabs && showTree && activeWorkspaceRoot ? (
+            <WorkspaceExplorer
+              key={activeThreadKey}
+              environmentId={environmentId}
+              cwd={activeWorkspaceRoot}
+              projectName={activeProject?.title ?? activeWorkspaceRoot}
+              surface={activeRightPanelSurface}
+              onOpenFile={openFileSurfaceStable}
+              workspaceMutationId={workspaceMutationId}
+            />
+          ) : null}
+        </div>
+      </ExplorerContext.Provider>
     </FileMetadataThreadProvider>
   );
 }
