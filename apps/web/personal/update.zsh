@@ -30,4 +30,3 @@ vp run check:changed "$tag"
 cd apps/web
 vp build
 echo "Candidate ready. Use View → Use Custom Frontend… and select $PWD/dist."
-echo "Launch TypeScript.command from the candidate if using the local helper."

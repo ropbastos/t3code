@@ -1,6 +1,10 @@
 import { useEffect } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useRightPanelStore, type RightPanelSurface } from "~/rightPanelStore";
+import { focusTypes, isTypesHelperError, typesRequest } from "./typesHelper";
+
+// Warm the chat's workspace once the switch has settled, off the path of the switch itself.
+const FOCUS_DELAY_MS = 600;
 
 type Position = {
   path: string;
@@ -43,24 +47,22 @@ export function sourcePosition(
   return { path, line: Number(row.dataset.line), offset, text, oid: header?.dataset.currentOid };
 }
 
-async function lookup(
+type LookupResult = { info?: string; path?: string; line?: number; error?: string } | null;
+
+function lookup(
+  environmentId: EnvironmentId,
   cwd: string,
   position: Position,
   action: "definition" | "hover",
   signal: AbortSignal,
 ) {
-  const config = await fetch("/personal-types.json", { cache: "no-store", signal });
-  const { port, token } = await config.json();
-  if (!Number.isInteger(port) || typeof token !== "string") return null;
-  const response = await fetch("http://127.0.0.1:" + port + "/lookup", {
-    method: "POST",
+  return typesRequest(
+    environmentId,
+    cwd,
+    "/lookup",
+    { ...position, cwd, action },
     signal,
-    redirect: "error",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-    body: JSON.stringify({ ...position, cwd, action }),
-  });
-  if (!response.ok) return null;
-  return (await response.json()) as { info?: string; path?: string; line?: number } | null;
+  ) as Promise<LookupResult>;
 }
 
 export function useTypeNavigation(
@@ -71,6 +73,13 @@ export function useTypeNavigation(
 ) {
   const file = surface?.kind === "file" && !surface.attachment ? surface.relativePath : undefined;
   const kind = surface?.kind;
+  const environmentId = thread.environmentId;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tell the local helper which workspace to keep warm after a chat switch settles.
+  useEffect(() => {
+    if (!cwd) return;
+    const timer = setTimeout(() => focusTypes(environmentId, cwd, file), FOCUS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [environmentId, cwd, file]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribe to the active workspace’s shadow DOM and cancel pending lookups when it changes.
   useEffect(() => {
     if (!host || !cwd || (!file && kind !== "diff" && kind !== "pull-request")) return;
@@ -110,7 +119,7 @@ export function useTypeNavigation(
         if (!position) return;
         hover = new AbortController();
         const signal = hover.signal;
-        void lookup(cwd, position, "hover", signal)
+        void lookup(environmentId, cwd, position, "hover", signal)
           .then((result) => {
             if (!signal.aborted && result?.info) show(event, result.info);
           })
@@ -129,15 +138,19 @@ export function useTypeNavigation(
       jump?.abort();
       jump = new AbortController();
       const signal = jump.signal;
-      void lookup(cwd, position, "definition", signal)
+      void lookup(environmentId, cwd, position, "definition", signal)
         .then((result) => {
           if (signal.aborted) return;
           if (result?.path && result.line)
             useRightPanelStore.getState().openFile(thread, result.path, result.line, "kept");
-          else show(event, "No workspace definition for this version.");
+          else show(event, result?.error ?? "No workspace definition for this version.");
         })
-        .catch(() => {
-          if (!signal.aborted) show(event, "Start the local TypeScript service to navigate.");
+        .catch((error: unknown) => {
+          if (!signal.aborted)
+            show(
+              event,
+              isTypesHelperError(error) ? error.message : "The TypeScript helper did not answer.",
+            );
         });
     };
     host.addEventListener("mousemove", move);
@@ -154,5 +167,5 @@ export function useTypeNavigation(
       host.removeEventListener("keydown", dismiss, true);
       host.removeEventListener("wheel", dismiss, true);
     };
-  }, [host, thread, cwd, kind, file]);
+  }, [host, thread, environmentId, cwd, kind, file]);
 }

@@ -16,13 +16,15 @@ Press Ctrl+Tab to return to the previous tab in the current thread. Hold Ctrl fo
 
 ## TypeScript
 
-If the helper already runs automatically with T3 Code, no setup is needed. Otherwise, double-click `TypeScript.command` on macOS or run `node apps/web/personal/types.mjs --t3-workspace` from the repository root. Leave the terminal open. Stop a manually started helper with Ctrl-C before rebuilding and relaunch after the build.
+Hover over an identifier for its type or use Command-click to open the first workspace definition in a file tab. There is nothing to install or start: the frontend runs its TypeScript helper with Node in a hidden T3 terminal that belongs to no thread. Node must be on the PATH of your T3 terminal shell.
 
-The helper trusts the authenticated desktop frontend to supply the local workspace folder for each lookup. New repositories, worktrees and plain folders work without a restart. Source files and definition targets must resolve inside that folder. To restrict a manual session, supply one or more trusted folder paths instead of `--t3-workspace`.
+Each chat's workspace uses the TypeScript its own checkout installs. The workspace's `js/ts.tsdk.path` or `typescript.tsdk` setting in `.vscode/settings.json` wins, as in VS Code. TypeScript 7 and tsrs run as language servers, started from their native binary when it is installed. Older versions run `tsserver`. A workspace without TypeScript reports that on Command-click.
 
-The helper uses the checkout's installed TypeScript server, reads local project configuration and listens only on loopback. It writes temporary connection details to the ignored build directory. Keep this directory private. Hover over an identifier for its type or use Command-click to open the first workspace definition in a file tab.
+A short moment after you open a chat, the helper starts that workspace's TypeScript and loads up to two projects: the project of the open file, then the project with the most of the chat's changed files. Other projects load on first hover. The changed files are the working tree's changes and the commits since the default branch. The current and previous chat workspaces stay loaded. Others stop two minutes after you leave them. Quick chat switches only load the chat you stop at.
 
-Only saved local TypeScript and TSX sources up to 4 MB are eligible. The displayed line must match disk. Diff navigation skips deleted lines and the old side of split diffs. Outside working-tree diffs it requires a matching Git blob ID, which some previews omit. Types always reflect the current project. Remote environments and definitions outside the workspace are excluded.
+The helper listens only on loopback and requires a random token that it prints to its hidden terminal. It trusts the desktop frontend to supply the local workspace folder for each lookup. Source files and definition targets must resolve inside that folder. Remote environments are excluded.
+
+Only saved local TypeScript and TSX sources up to 4 MB are eligible. The displayed line must match disk. Diff navigation skips deleted lines and the old side of split diffs. Outside working-tree diffs it requires a matching Git blob ID, which some previews omit. Types always reflect the current project.
 
 ## Prepare an update
 
