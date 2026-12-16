@@ -10,6 +10,8 @@ This branch builds a custom frontend for the official T3 Code desktop app. Use t
 
 Chat stays first in each thread. The tree button beside the tabs opens a resizable workspace explorer. Single-click to preview a file and double-click to keep it. Click Chat to return to the conversation. The desktop app remembers the explorer setting.
 
+Thread details dock at full height on the right edge of the chat when the chat keeps its minimum width beside them, and the chat centers between the sidebar and the panel. Narrower windows show them as a popover.
+
 Press Ctrl+Tab to return to the previous tab in the current thread. Hold Ctrl for a moment to see the list, then press Tab or Shift+Tab to move through it. Release Ctrl to switch or press Esc to cancel. The list follows recent use during this session and leaves the tab strip in place.
 
 ## TypeScript

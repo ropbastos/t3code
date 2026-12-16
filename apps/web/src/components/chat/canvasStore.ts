@@ -154,8 +154,7 @@ export function resolveChatCanvasModel({
       ? {
           left: preferredDetailsCard.x,
           right: preferredDetailsCard.x + preferredDetailsCard.width,
-          bottom:
-            preferredDetailsCard.y + Math.min(measuredHeight ?? 0, preferredDetailsCard.height),
+          bottom: preferredDetailsCard.y + preferredDetailsCard.height,
         }
       : null;
   const resolveLayout = (card: typeof detailsCard) =>

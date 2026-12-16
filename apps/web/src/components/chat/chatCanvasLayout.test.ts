@@ -119,24 +119,24 @@ describe("workspace card beside chat", () => {
       container: { width, height: 900 },
       maxChatWidth,
       composerHeight: 180,
-      detailsCard: { left: width - 292, right: width - 12, bottom: 400 },
+      detailsCard: { left: width - 280, right: width, bottom: 900 },
       preview: player,
     });
-  it("keeps chat centered while the card fits beside it", () => {
-    expect(withCard(1500).chat).toEqual({ left: 382, width: 736, insetStart: 0, insetEnd: 0 });
+  it("centers chat between the canvas start and the docked card", () => {
+    expect(withCard(1500).chat).toEqual({ left: 242, width: 736, insetStart: 0, insetEnd: 280 });
   });
-  it("narrows chat only after it reaches the left padding", () => {
-    expect(withCard(1108).chat).toMatchObject({ left: 48, width: 736 });
-    expect(withCard(1028).chat).toEqual({ left: 48, width: 656, insetStart: 0, insetEnd: 276 });
-    expect(withCard(1012).chat).toMatchObject({ left: 48, width: 640 });
+  it("narrows chat only after its padding reaches both sides", () => {
+    expect(withCard(1112).chat).toMatchObject({ left: 48, width: 736 });
+    expect(withCard(1032).chat).toEqual({ left: 48, width: 656, insetStart: 0, insetEnd: 280 });
+    expect(withCard(1016).chat).toMatchObject({ left: 48, width: 640 });
   });
   it("keeps chat inside its lane beside a resized preview on the left", () => {
     const player = { ...preview, width: 240, position: { x: 12, y: 200 } };
     expect(withCard(1228, player).chat).toEqual({
-      left: 264,
+      left: 260,
       width: 640,
-      insetStart: 216,
-      insetEnd: 276,
+      insetStart: 212,
+      insetEnd: 280,
     });
   });
 });

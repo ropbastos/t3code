@@ -1,5 +1,4 @@
 import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout";
-import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
 
@@ -31,24 +30,18 @@ export function resolveThreadDetailsCardLayout({
   overlapsDetailsCard?: boolean;
   topInset?: number;
 }) {
-  const gap = THREAD_DETAILS_CARD_GAP;
-  const x = container.width - width - gap;
+  // Docked to the canvas edge at full height, with the chat lane's padding on both sides of the chat.
+  const x = container.width - width;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
   const fitWidth = Math.min(narrowestWidth, container.width);
-  if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
-    return null;
-  const y = gap + topInset;
+  const chatRoom = fitWidth - width - lane.padding * 2;
+  if (chatRoom <= 0 || chatRoom < lane.minChatWidth) return null;
+  const y = topInset;
   const height =
-    overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - gap, frame.y - y - gap)
-      : container.height - y - gap;
+    overlapsDetailsCard && frame && frame.x + frame.width > x && frame.x < x + width
+      ? Math.min(container.height - y, frame.y - y - THREAD_DETAILS_CARD_GAP)
+      : container.height - y;
   if (height < 160) return null;
-  return {
-    x,
-    right: gap,
-    width,
-    y,
-    height,
-  } as const;
+  return { x, right: 0, width, y, height };
 }
