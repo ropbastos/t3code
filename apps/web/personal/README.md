@@ -12,7 +12,9 @@ Chat stays first in each thread. The tree button beside the tabs opens a resizab
 
 ## TypeScript
 
-On macOS, double-click `TypeScript.command` and choose a trusted project folder. Leave its terminal open. Alternatively, from the repository root run `node apps/web/personal/types.mjs /absolute/project/path`. More than one folder may be supplied. Stop with Ctrl-C before rebuilding and relaunch after the build.
+If the helper already runs automatically with T3 Code, no setup is needed. Otherwise, double-click `TypeScript.command` on macOS or run `node apps/web/personal/types.mjs --t3-workspace` from the repository root. Leave the terminal open. Stop a manually started helper with Ctrl-C before rebuilding and relaunch after the build.
+
+The helper trusts the authenticated desktop frontend to supply the local workspace folder for each lookup. New repositories, worktrees and plain folders work without a restart. Source files and definition targets must resolve inside that folder. To restrict a manual session, supply one or more trusted folder paths instead of `--t3-workspace`.
 
 The helper uses the checkout's installed TypeScript server, reads local project configuration and listens only on loopback. It writes temporary connection details to the ignored build directory. Keep this directory private. Hover over an identifier for its type or use Command-click to open the first workspace definition in a file tab.
 

@@ -1,4 +1,4 @@
-// Run only for trusted local projects. No workspace executable or plugin is launched.
+// The desktop frontend supplies the local thread’s workspace on each authenticated request.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -7,9 +7,14 @@ import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import * as NodeURL from "node:url";
 
-const roots = process.argv.slice(2).map((path) => NodeFS.realpathSync(path));
-if (!roots.length || !roots.every((root) => NodeFS.statSync(root).isDirectory())) {
-  throw new Error("Pass one or more trusted workspace paths");
+const args = process.argv.slice(2);
+const followWorkspace = args.length === 1 && args[0] === "--t3-workspace";
+const roots = followWorkspace ? [] : args.map((path) => NodeFS.realpathSync(path));
+if (
+  !followWorkspace &&
+  (!roots.length || !roots.every((root) => NodeFS.statSync(root).isDirectory()))
+) {
+  throw new Error("Pass --t3-workspace or one or more trusted workspace paths");
 }
 const tsserver = NodeURL.fileURLToPath(
   new URL("../../../node_modules/.pnpm/node_modules/typescript/lib/tsserver.js", import.meta.url),
@@ -24,7 +29,7 @@ const pending = new Map();
 function start() {
   const child = NodeChildProcess.spawn(
     process.execPath,
-    [tsserver, "--disableAutomaticTypingAcquisition"],
+    [tsserver, "--disableAutomaticTypingAcquisition", "--useInferredProjectPerProjectRoot"],
     {
       stdio: ["pipe", "pipe", "inherit"],
     },
@@ -67,11 +72,15 @@ function inside(root, path) {
 }
 
 async function lookup({ cwd, path, line, offset, text, action, oid }) {
+  if (typeof cwd !== "string" || !NodePath.isAbsolute(cwd) || typeof path !== "string") return null;
   const root = NodeFS.realpathSync(cwd);
-  if (!roots.some((allowed) => root === allowed || inside(allowed, root))) return null;
-  const file = NodeFS.realpathSync(NodePath.resolve(root, path));
-  if (!inside(root, file) || !/\.[cm]?tsx?$/i.test(file) || NodeFS.statSync(file).size > 4_000_000)
+  if (root === NodePath.parse(root).root || !NodeFS.statSync(root).isDirectory()) return null;
+  if (!followWorkspace && !roots.some((allowed) => root === allowed || inside(allowed, root)))
     return null;
+  const file = NodeFS.realpathSync(NodePath.resolve(root, path));
+  if (!inside(root, file) || !/\.[cm]?tsx?$/i.test(file)) return null;
+  const stat = NodeFS.statSync(file);
+  if (!stat.isFile() || stat.size > 4_000_000) return null;
   if (!Number.isSafeInteger(line) || !Number.isSafeInteger(offset) || line < 1 || offset < 1)
     return null;
   const bytes = NodeFS.readFileSync(file);
@@ -130,7 +139,9 @@ server.listen(0, "127.0.0.1", () => {
   const port = server.address().port;
   NodeFS.writeFileSync(config, JSON.stringify({ port, token }), { mode: 0o600 });
   console.log(
-    "TypeScript navigation ready on loopback for " + roots.length + " trusted workspace(s).",
+    followWorkspace
+      ? "TypeScript navigation ready for local T3 workspaces."
+      : "TypeScript navigation ready on loopback for " + roots.length + " trusted workspace(s).",
   );
 });
 function shutdown() {
