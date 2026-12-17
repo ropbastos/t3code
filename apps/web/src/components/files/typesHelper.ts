@@ -118,10 +118,11 @@ function start(environmentId: EnvironmentId, cwd: string): Promise<TypesConnecti
       if (error) reject(error);
       else resolve(connection!);
     };
-    const timeout = setTimeout(
-      () => finish(helperError("The TypeScript helper did not start.")),
-      START_TIMEOUT_MS,
-    );
+    const timeout = setTimeout(() => {
+      // Start the next attempt from a new shell, not from this one's output.
+      void close();
+      finish(helperError("The TypeScript helper did not start."));
+    }, START_TIMEOUT_MS);
     unsubscribe = appAtomRegistry.subscribe(
       attach,
       (result) => {

@@ -321,7 +321,9 @@ function lspEngine(root, engine) {
     undefined,
     30_000,
   ).then((result) => {
+    // A server that failed to start is stopped, so the next lookup starts a new one.
     if (result) notify("initialized", {});
+    else child.kill();
     return result !== null;
   });
   // The server learns about edits to files it has not opened from the client.
