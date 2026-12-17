@@ -421,7 +421,11 @@ function workspaceFor(root) {
   let workspace = workspaces.get(root);
   // Look again for TypeScript a little later, in case dependencies were being installed.
   if (workspace?.engine === null && Date.now() - workspace.created < 30_000) return workspace;
-  if (workspace && workspace.engine.child.exitCode === null && !workspace.engine.child.killed)
+  if (
+    workspace?.engine &&
+    workspace.engine.child.exitCode === null &&
+    !workspace.engine.child.killed
+  )
     return workspace;
   const engine = engineFor(root);
   workspace = {
