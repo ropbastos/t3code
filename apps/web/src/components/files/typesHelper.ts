@@ -97,6 +97,12 @@ function start(environmentId: EnvironmentId, cwd: string): Promise<TypesConnecti
     environmentId,
     input: { ...target.input, cwd, env, cols: 400, rows: 24, restartIfNotRunning: true },
   });
+  // Drop the output too: a new shell must not find the last helper's ready line.
+  const close = () =>
+    runAtomCommand(appAtomRegistry, terminalEnvironment.close, {
+      environmentId,
+      input: { ...target.input, deleteHistory: true },
+    });
   return new Promise<TypesConnection | "replaced">((resolve, reject) => {
     let settled = false;
     let typed = false;
@@ -129,20 +135,18 @@ function start(environmentId: EnvironmentId, cwd: string): Promise<TypesConnecti
         const output = readHelperOutput(terminalOutputText(buffer.output));
         if (output.kind === "no-node") {
           // Close the shell so the next attempt starts fresh once Node is installed.
-          void runAtomCommand(appAtomRegistry, terminalEnvironment.close, target);
+          void close();
           return finish(helperError("Install Node.js on the shell PATH to navigate TypeScript."));
         }
         if (output.kind === "ready") {
           checking = true;
+          // Replace a helper from an earlier frontend build, or one that has stopped.
+          const replace = () => close().then(() => finish(null, "replaced"));
           void post(output.connection, "/ping", {})
             .then((reply) => {
               const running = (reply as { version?: unknown } | null)?.version;
-              if (running === version) return finish(null, output.connection);
-              // A helper from an earlier frontend build keeps running until replaced.
-              return runAtomCommand(appAtomRegistry, terminalEnvironment.close, target).then(() =>
-                finish(null, "replaced"),
-              );
-            })
+              return running === version ? finish(null, output.connection) : replace();
+            }, replace)
             .catch(() => finish(helperError("The TypeScript helper did not answer.")));
           return;
         }
