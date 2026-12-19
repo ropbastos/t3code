@@ -2,6 +2,18 @@
 
 This branch builds a custom frontend for the official T3 Code desktop app. Use the matching release tag for each installed version. Keep the bundled frontend available through **View → Restore Bundled Frontend**.
 
+## Design intent
+
+The layout is tuned for one 14-inch laptop screen: every column goes to the chat or the open file, never to empty margins or chrome. Resolve merge conflicts toward these rules and keep every upstream change that does not break one:
+
+- Chat and every surface (files, diffs, pull requests, browser) share one full-width tab strip. Chat is always the first tab. Opening a surface replaces the chat at full width instead of splitting the window.
+- The workspace explorer sits below the tab strip on the right, so the strip keeps the full width.
+- Ctrl+Tab moves between the current thread's tabs in recent-use order. Keep T3's thread shortcuts off Ctrl+Tab.
+- Thread details dock at full height on the chat's right edge, beside the header too, with one continuous border. The panel ends the canvas: the chat centers in what is left of it, with the same space on both sides and no extra gap beside the panel.
+- The chat timeline uses the native overlay scrollbar, which shows only while scrolling.
+- TypeScript hover and Command-click work in file tabs and diffs without setup. Read [TypeScript](#typescript) for its rules.
+- Outside workspace mode, keep the stock layout.
+
 ## Set up
 
 1. Follow the [development setup](../../../docs/operations/00_development.md) and run `vp i --frozen-lockfile` from the repository root.
