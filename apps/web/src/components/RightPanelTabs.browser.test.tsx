@@ -299,3 +299,73 @@ it("closes the tab even when the pointer moves past the drag threshold", async (
   expect(onMoveSurfaces).not.toHaveBeenCalled();
   expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
 });
+
+it("keeps the same strip while switching between chat and a workspace tab", async () => {
+  const activate = vi.fn();
+  const showChat = vi.fn();
+  const renderTabs = (chatActive: boolean) => (
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      workspaceTabs={{ chatActive, showChat, controls: <button>Files</button> }}
+      activeSurfaceId={chatActive ? null : "diff"}
+      onActivate={activate}
+      maximized
+    />
+  );
+  await using screen = await render(renderTabs(true));
+  const strip = document.querySelector("[data-right-panel-tabbar]");
+  expect(strip).toBeTruthy();
+  expect(document.querySelector("[data-right-panel-surface-content]")).toBeNull();
+  await userEvent.click(page.getByText("Diff", { exact: true }));
+  expect(activate).toHaveBeenCalledWith(DIFF_SURFACE);
+  await screen.rerender(renderTabs(false));
+  expect(document.querySelector("[data-right-panel-tabbar]")).toBe(strip);
+  expect(document.querySelector("[data-right-panel-surface-content]")).toBeTruthy();
+  await userEvent.click(page.getByText("Chat", { exact: true }));
+  expect(showChat).toHaveBeenCalledOnce();
+});
+
+it("cycles committed workspace tabs by recency within each thread, without previewing them", async () => {
+  const onActivate = vi.fn();
+  const showChat = vi.fn();
+  const renderTabs = (current: RightPanelSurface | null, scope = "recent-a") => (
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      workspaceTabs={{ chatActive: !current, showChat, controls: null }}
+      selectionScope={scope}
+      activeSurfaceId={current?.id ?? null}
+      onActivate={onActivate}
+      maximized
+    />
+  );
+  await using screen = await render(renderTabs(null));
+  await screen.rerender(renderTabs(BROWSER_SURFACE));
+  await screen.rerender(renderTabs(DIFF_SURFACE));
+  await screen.rerender(renderTabs(null));
+
+  const selected = () =>
+    document.querySelector('[data-workspace-switcher] [aria-current="true"]')?.textContent;
+  await userEvent.keyboard("{Control>}{Tab}");
+  await vi.waitFor(() => expect(selected()).toBe("Diff"));
+  await userEvent.keyboard("{Tab}");
+  expect(selected()).toBe("Browser");
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(selected()).toBe("Diff");
+  expect(onActivate).not.toHaveBeenCalled();
+  await userEvent.keyboard("{/Control}");
+  expect(onActivate).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
+  expect(selected()).toBeUndefined();
+
+  await screen.rerender(renderTabs(DIFF_SURFACE));
+  await userEvent.keyboard("{Control>}{Tab}{Escape}{/Control}");
+  expect(showChat).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Control>}{Tab}{/Control}");
+  expect(showChat).toHaveBeenCalledOnce();
+
+  await screen.rerender(renderTabs(null, "recent-b"));
+  await userEvent.keyboard("{Control>}{Tab}{/Control}");
+  expect(onActivate).toHaveBeenLastCalledWith(BROWSER_SURFACE);
+  await screen.rerender(renderTabs(null));
+  await userEvent.keyboard("{Control>}{Tab}{/Control}");
+  expect(onActivate).toHaveBeenLastCalledWith(DIFF_SURFACE);
+});

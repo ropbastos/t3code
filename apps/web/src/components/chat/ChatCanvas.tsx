@@ -204,6 +204,9 @@ export function ChatCanvas({
     detailsCardPlacement: model.detailsCardPlacement,
   };
   const { layout } = context;
+  // The timeline scrolls in flow, so it ends at the docked details panel to keep its scrollbar visible.
+  const dockedDetailsWidth =
+    detailsCardInlineOpen && model.detailsCardPlacement ? model.detailsCardPlacement.width : 0;
   const frame = layout.overlapsChat ? layout.frame : null;
   const height = model.container.height;
   // A floating preview over the lower half of the chat covers the timeline's last rows.
@@ -230,6 +233,7 @@ export function ChatCanvas({
             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,
             "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
             "--chat-lane-inset-end": model.chatLaneInsetEnd,
+            "--chat-docked-details-width": `${dockedDetailsWidth}px`,
             ...htmlPreviewLane,
           } as CSSProperties
         }

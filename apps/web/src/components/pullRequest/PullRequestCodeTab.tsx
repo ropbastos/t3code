@@ -1240,6 +1240,12 @@ function PullRequestCodeTab({
         size="icon-micro"
         variant="ghost-muted"
         data-diff-file-key={item.id}
+        data-current-path={
+          item.type === "diff" && item.fileDiff.newObjectId
+            ? resolveFileDiffPath(item.fileDiff)
+            : undefined
+        }
+        data-current-oid={item.type === "diff" ? item.fileDiff.newObjectId : undefined}
         aria-expanded={!collapsed}
         aria-label={collapsed ? gt`Expand diff` : gt`Collapse diff`}
         className="mr-1"

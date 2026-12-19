@@ -67,6 +67,7 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  use,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -75,6 +76,9 @@ import {
   useState,
 } from "react";
 
+import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { WorkspaceTabSwitcher } from "./WorkspaceTabSwitcher";
+import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -138,6 +142,7 @@ export interface RightPanelTabsHandle {
 }
 
 export interface RightPanelTabsProps {
+  workspaceTabs?: { chatActive: boolean; showChat: () => void; controls: ReactNode } | undefined;
   ref?: Ref<RightPanelTabsHandle>;
   mode: PreviewPanelMode;
   maximized?: boolean;
@@ -1059,6 +1064,44 @@ function preventTabMiddleButtonDefault(event: ReactMouseEvent) {
   event.preventDefault();
 }
 
+function useTabTitle(
+  surface: RightPanelSurface,
+  environmentId: EnvironmentId | null,
+  fallback: string,
+) {
+  const shellAtom =
+    surface.kind === "thread" && environmentId !== null
+      ? environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(environmentId, surface.threadId),
+        )
+      : NO_THREAD_SHELL;
+  return useAtomValue(shellAtom, selectSideChatTabTitle) ?? fallback;
+}
+
+function SwitcherLabel({
+  surface,
+  environmentId,
+  fallback,
+}: {
+  surface: RightPanelSurface;
+  environmentId: EnvironmentId | null;
+  fallback: string;
+}) {
+  const title = useTabTitle(surface, environmentId, fallback);
+  const folder =
+    surface.kind === "file" ? surface.relativePath.slice(0, -(fallback.length + 1)) : "";
+  return (
+    <>
+      <span className="min-w-0 truncate font-medium">{title}</span>
+      {folder ? (
+        <span dir="rtl" className="ml-auto max-w-[46%] shrink-0 truncate text-xs opacity-75">
+          <bdi dir="ltr">{folder}</bdi>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 // Stable handlers and per-tab values let the compiler reuse tabs across parent renders.
 function RightPanelTab(
   props: RightPanelTabHandlers & {
@@ -1290,6 +1333,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
+  const backgroundThread = use(BackgroundThreadContext);
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -1706,51 +1750,33 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
   };
 
-  return (
-    <PreviewPanelShell
-      workspaceArea
-      workspaceFocusKey={`panel:${props.environmentId}:${props.activeSurfaceId ?? "empty"}`}
-      workspaceLabel={
-        focusedSurface
-          ? gt`Workspace panel: ${{
-              title: surfaceTitle(
-                focusedSurface,
-                props.previewSessions,
-                props.terminalLabelsById,
-                messages,
-              ),
-            }}`
-          : gt`Workspace panel`
-      }
-      mode={props.mode}
-      {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
-      {...(props.open !== undefined ? { open: props.open } : {})}
-      {...(props.restoreFocusOnUnmount
-        ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
-        : {})}
-      {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
-      {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
-      {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
-      onMouseDown={preventThumbButtonFocus}
-      onMouseUp={(event) =>
-        takeThumbButtonNavigation(
-          event,
-          focusedSurface?.kind === "preview"
-            ? (action) => dispatchPreviewAction(action, view)
-            : undefined,
-        )
-      }
-    >
+  const tabBar = (
+    <>
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls && !props.workspaceTabs
+            ? "pr-28"
+            : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          props.workspaceTabs && "order-first col-span-full min-w-0 border-b border-border/60",
+          props.mode === "inline" &&
+            (props.maximized || props.workspaceTabs) &&
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         data-right-panel-tabbar
       >
+        {props.workspaceTabs ? (
+          <button
+            type="button"
+            aria-pressed={props.workspaceTabs.chatActive}
+            className="shrink-0 rounded-md px-3 py-1 text-sm text-muted-foreground hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground [-webkit-app-region:no-drag]"
+            onClick={props.workspaceTabs.showChat}
+          >
+            {gt`Chat`}
+          </button>
+        ) : null}
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
             radius="none"
@@ -1966,17 +1992,56 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
+        {props.workspaceTabs?.controls}
         {props.layoutControls}
-        {ownsDesktopTitleBar && !props.layoutControls ? (
+        {ownsDesktopTitleBar && !props.layoutControls && !props.workspaceTabs ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}
-        {ownsDesktopTitleBar ? (
+        {ownsDesktopTitleBar && !props.workspaceTabs ? (
           <span
             aria-hidden
             className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
           />
         ) : null}
       </div>
+    </>
+  );
+  const panel = (
+    <PreviewPanelShell
+      workspaceArea
+      workspaceFocusKey={`panel:${props.environmentId}:${props.activeSurfaceId ?? "empty"}`}
+      workspaceLabel={
+        focusedSurface
+          ? gt`Workspace panel: ${{
+              title: surfaceTitle(
+                focusedSurface,
+                props.previewSessions,
+                props.terminalLabelsById,
+                messages,
+              ),
+            }}`
+          : gt`Workspace panel`
+      }
+      mode={props.mode}
+      {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
+      {...(props.open !== undefined ? { open: props.open } : {})}
+      {...(props.restoreFocusOnUnmount
+        ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
+        : {})}
+      {...(props.widthStorageKey !== undefined ? { widthStorageKey: props.widthStorageKey } : {})}
+      {...(props.defaultWidth !== undefined ? { defaultWidth: props.defaultWidth } : {})}
+      {...(props.inlineSize ? { inlineSize: props.inlineSize } : {})}
+      onMouseDown={preventThumbButtonFocus}
+      onMouseUp={(event) =>
+        takeThumbButtonNavigation(
+          event,
+          focusedSurface?.kind === "preview"
+            ? (action) => dispatchPreviewAction(action, view)
+            : undefined,
+        )
+      }
+    >
+      {props.workspaceTabs ? null : tabBar}
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
@@ -2008,6 +2073,58 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
       </div>
     </PreviewPanelShell>
+  );
+  return props.workspaceTabs ? (
+    <>
+      {tabBar}
+      {props.workspaceTabs.chatActive ? null : panel}
+      {!backgroundThread && props.selectionScope ? (
+        <WorkspaceTabSwitcher
+          scope={props.selectionScope}
+          activeId={props.activeSurfaceId}
+          surfaces={props.surfaces}
+          blockingLayers={LAUNCHER_SHORTCUT_BLOCKING_LAYERS}
+          onSelect={(surface) => {
+            if (surface) {
+              onActivateTab(surface, false);
+            } else {
+              props.workspaceTabs?.showChat();
+              requestWorkspaceContentFocus(view.document);
+            }
+          }}
+          renderSurface={(surface) => {
+            const favicon = previewFaviconOf(surface, props.previewSessions, props.desktopByTabId);
+            return (
+              <>
+                <span className="relative flex size-3.5 shrink-0 items-center justify-center">
+                  <SurfaceIcon
+                    surface={surface}
+                    previewUrl={favicon.url}
+                    previewCapturedUrl={favicon.capturedUrl}
+                    theme={resolvedTheme}
+                    environmentId={props.environmentId}
+                    pullRequestStatusSeed={props.pullRequestStatusSeeds?.[surface.id]}
+                    subagentsStatus={props.subagentsStatus}
+                  />
+                </span>
+                <SwitcherLabel
+                  surface={surface}
+                  environmentId={props.environmentId}
+                  fallback={surfaceTitle(
+                    surface,
+                    props.previewSessions,
+                    props.terminalLabelsById,
+                    messages,
+                  )}
+                />
+              </>
+            );
+          }}
+        />
+      ) : null}
+    </>
+  ) : (
+    panel
   );
 }
 

@@ -1,3 +1,4 @@
+import appCss from "~/index.css?inline";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -1275,4 +1276,131 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   );
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
+});
+
+it("workspace tabs give a diff the chat width and restore the composer", async () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  localStorage.setItem("personal.workspaceTabs", "true");
+  try {
+    const thread = threadWithHistory("thread-personal-tabs", 1);
+    useRightPanelStore.getState().close(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    await page.viewport(1400, 900);
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    );
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+    await expect.element(page.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
+    const width = document.querySelector("[data-chat-column]")!.getBoundingClientRect().width;
+    act(() =>
+      useRightPanelStore.getState().open(scopeThreadRef(ENVIRONMENT_ID, thread.id), "diff"),
+    );
+
+    await vi.waitFor(() => {
+      const panel = document.querySelector("[data-right-panel-surface-content]");
+      expect(panel?.getBoundingClientRect().width).toBeGreaterThanOrEqual(width - 2);
+    });
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Chat", exact: true }));
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    await userEvent.click(page.getByTestId("composer-editor"));
+    await userEvent.keyboard("{Control>}{Tab}{/Control}");
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    await userEvent.keyboard("{Control>}{Tab}{/Control}");
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    const tabBar = document.querySelector("[data-right-panel-tabbar]")!;
+    const toggle = page.getByRole("button", { name: "Show file explorer", exact: true }).element();
+    const toggleRight = toggle.getBoundingClientRect().right;
+    const checkExplorerLayout = () => {
+      const bar = tabBar.getBoundingClientRect();
+      const tree = page
+        .getByLabelText("File explorer", { exact: true })
+        .element()
+        .getBoundingClientRect();
+      expect(tree.top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(tree.right).toBeCloseTo(bar.right, 0);
+      expect(bar.width).toBeCloseTo(width, 0);
+      expect(toggle.getBoundingClientRect().right).toBeCloseTo(toggleRight, 0);
+      expect(document.querySelector("[data-right-panel-toggle]")).toBeNull();
+      expect(document.querySelector('[aria-label="Toggle terminal drawer"]')).toBeNull();
+    };
+    await userEvent.click(page.getByRole("button", { name: "Show file explorer", exact: true }));
+    await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
+    checkExplorerLayout();
+    await userEvent.click(page.getByText("Diff", { exact: true }));
+    await expect.element(page.getByLabelText("File explorer", { exact: true })).toBeVisible();
+    await expect.element(page.getByTestId("composer-editor")).not.toBeVisible();
+    checkExplorerLayout();
+  } finally {
+    style.remove();
+    localStorage.removeItem("personal.workspaceTree");
+    localStorage.removeItem("personal.workspaceTabs");
+  }
+});
+
+it("docks thread details beside the header and chat and centers chat between it and the sidebar", async () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  localStorage.setItem("personal.workspaceTabs", "true");
+  try {
+    const thread = threadWithHistory("thread-personal-details", 1);
+    const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+    useRightPanelStore.getState().close(threadRef);
+    useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    await page.viewport(1400, 900);
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+    );
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+    await vi.waitFor(() => {
+      const canvas = document.querySelector("[data-chat-canvas]")!.getBoundingClientRect();
+      const panel = document
+        .querySelector("[data-thread-details-panel='inline']")!
+        .getBoundingClientRect();
+      const column = document.querySelector("[data-chat-column]")!.getBoundingClientRect();
+      const header = document.querySelector("[data-chat-header]")!;
+      expect(panel.top).toBeCloseTo(column.top, 0);
+      expect(header.getBoundingClientRect().top).toBeCloseTo(column.top, 0);
+      expect(getComputedStyle(header).paddingInlineEnd).not.toBe(
+        getComputedStyle(header).paddingInlineStart,
+      );
+      expect(panel.bottom).toBeCloseTo(canvas.bottom, 0);
+      expect(panel.right).toBeCloseTo(canvas.right, 0);
+      const lane = document.querySelector(".chat-content-lane")!.getBoundingClientRect();
+      expect(lane.left - canvas.left).toBeCloseTo(panel.left - lane.right, 0);
+      const scroller = document.querySelector(".messages-timeline-scroll")!.getBoundingClientRect();
+      expect(scroller.right).toBeCloseTo(panel.left, 0);
+      const composer = page.getByTestId("composer-editor").element().getBoundingClientRect();
+      expect(composer.right).toBeLessThan(panel.left);
+      expect(composer.left + composer.width / 2).toBeCloseTo(lane.left + lane.width / 2, -1);
+    });
+    await page.screenshot({ path: "__screenshots__/personal-docked-details.png" });
+  } finally {
+    style.remove();
+    localStorage.removeItem("personal.workspaceTabs");
+  }
 });

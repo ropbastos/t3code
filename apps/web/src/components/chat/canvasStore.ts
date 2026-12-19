@@ -2,11 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { createStore } from "zustand";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import type { DetailsCardMeasurement } from "./ChatCanvasContext";
-import {
-  DETAILS_CARD_CLEARANCE,
-  resolveChatCanvasLayout,
-  type ChatCanvasPreview,
-} from "./chatCanvasLayout";
+import { resolveChatCanvasLayout, type ChatCanvasPreview } from "./chatCanvasLayout";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 
 interface CanvasEdges {
@@ -191,8 +187,7 @@ export function resolveChatCanvasModel({
       ? {
           left: preferredDetailsCard.x,
           right: preferredDetailsCard.x + preferredDetailsCard.width,
-          bottom:
-            preferredDetailsCard.y + Math.min(measuredHeight ?? 0, preferredDetailsCard.height),
+          bottom: preferredDetailsCard.y + preferredDetailsCard.height,
         }
       : null;
   const resolveLayout = (card: typeof detailsCard) =>
@@ -272,8 +267,8 @@ function layoutBesideCard(
   });
 }
 
-// An open inline card's lane once the canvas settles at `width`. Without a card the reserve is
-// what leaves the chat its padding.
+// An open inline card's lane once the canvas settles at `width`. The card docks at the canvas
+// edge, so without one nothing is reserved.
 function settledCardLane(measurements: ChatCanvasMeasurements, width: number): CardLaneAnchor {
   const card = resolveThreadDetailsCardLayout({
     container: { width, height: measurements.height },
@@ -282,7 +277,7 @@ function settledCardLane(measurements: ChatCanvasMeasurements, width: number): C
     frame: null,
     topInset: measurements.findBar?.bottom ?? 0,
   });
-  const cardReserve = card ? width - card.x : measurements.padding - DETAILS_CARD_CLEARANCE;
+  const cardReserve = card ? width - card.x : 0;
   return {
     width,
     cardReserve,
@@ -367,9 +362,9 @@ function reserveWaitingCardLane(
         insetEnd: Math.max(0, width - lane.chatLeft * 2 - chat.width),
       },
     },
-    // resolveChatCanvasLayout's end inset beside the stand-in, for the live width: the chat stops
-    // at the card's clearance, a chat at full width is pushed off center by it, and its left edge
-    // stays within maxChatLeft.
-    chatLaneInsetEnd: `max(0px, min(${lane.liveCardReserve} - ${padding - DETAILS_CARD_CLEARANCE}px, 2 * ${lane.liveCardReserve} + ${DETAILS_CARD_CLEARANCE * 2 + maxChatWidth}px - 100%), 100% - ${lane.maxChatLeft * 2 + maxChatWidth}px)`,
+    // resolveChatCanvasLayout's end inset beside the stand-in, for the live width: the chat
+    // centers in the canvas left of the docked card, so its end inset is the card's reserve. Its
+    // left edge stays within maxChatLeft.
+    chatLaneInsetEnd: `max(${lane.liveCardReserve}, 100% - ${lane.maxChatLeft * 2 + maxChatWidth}px)`,
   };
 }

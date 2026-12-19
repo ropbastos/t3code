@@ -122,11 +122,11 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
-        mode === "popover" &&
-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        "isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden",
+        mode === "popover"
+          ? "dropdown-glass max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))] rounded-2xl"
+          : "h-full border-s bg-background",
       )}
-      style={placement ? { maxHeight: height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
@@ -169,15 +169,17 @@ export function ThreadDetailsCard({
           {...detailsArea}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
+          // Without the find bar it also spans the thread header, so its border runs from the tabs
+          // to the bottom. It sits in the header's window drag region, so it opts out of dragging.
           className={cn(
-            "absolute z-20",
+            "absolute z-20 [-webkit-app-region:no-drag]",
             topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
             right: placement.right,
-            top: placement.y,
+            top: placement.y > 0 ? placement.y : "calc(-1 * var(--chat-header-height, 0px))",
             width: placement.width,
-            maxHeight: height,
+            height: placement.y > 0 ? height : `calc(${height}px + var(--chat-header-height, 0px))`,
           }}
           data-density={density}
           data-thread-details-panel="inline"

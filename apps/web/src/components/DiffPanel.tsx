@@ -167,6 +167,8 @@ const EMPTY_COLLAPSED_DIFF_FILE_KEYS: ReadonlySet<string> = new Set();
 const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
   filePath,
   fileKey,
+  navigationPath,
+  oid,
   collapsed,
   needsLoad,
   onToggle,
@@ -174,6 +176,8 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
 }: {
   filePath: string;
   fileKey: string;
+  navigationPath?: string | null | undefined;
+  oid?: string | undefined;
   collapsed: boolean;
   needsLoad: boolean;
   onToggle: (fileKey: string) => void;
@@ -202,6 +206,8 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
             );
           }}
           data-diff-file-key={fileKey}
+          data-current-path={navigationPath}
+          data-current-oid={oid}
           onClick={(event) => {
             event.stopPropagation();
             onToggle(fileKey);
@@ -2087,9 +2093,21 @@ export default function DiffPanel({
                     imagePreviewPath={imagePreviewPath}
                     renderImagePreview={renderImagePreview}
                     renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
+                      const path = resolveFileDiffPath(fileDiff);
+                      const repository = repositoryFileTarget(path);
+                      const current = diffSelection.kind === "unstaged" || !!fileDiff.newObjectId;
+                      const target = repository
+                        ? repository.threadPath
+                        : resolveDiffPathForWorkspace({
+                            filePath: path,
+                            workspaceRoot: activeCwd,
+                            repositoryRoot: diffPathRepositoryRoot,
+                          });
                       return (
                         <DiffFileCollapseToggle
-                          filePath={resolveFileDiffPath(fileDiff)}
+                          filePath={path}
+                          navigationPath={current ? target : null}
+                          oid={fileDiff.newObjectId}
                           fileKey={fileKey}
                           collapsed={collapsed}
                           needsLoad={Boolean(

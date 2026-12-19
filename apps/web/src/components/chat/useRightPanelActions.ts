@@ -55,6 +55,7 @@ import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 interface RightPanelActionsInput {
+  readonly workspaceTabs?: boolean;
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
   readonly activeRightPanelSurface: RightPanelSurface | null;
@@ -314,6 +315,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       requestWorkspaceFocus({ area: "panel" }, view.document);
       useRightPanelStore.getState().requestMaximize(activeThreadRef);
       toggleRightPanel();
+      return;
+    }
+    if (input.workspaceTabs) {
+      closePreviewPanel();
       return;
     }
     if (!canMaximizeRightPanel) return;

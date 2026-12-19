@@ -1,3 +1,4 @@
+import { sourcePosition } from "../files/typeNavigation";
 import type { CodeViewHandle } from "@pierre/diffs/react";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
 import { useState, type Ref } from "react";
@@ -67,7 +68,11 @@ function RepeatedDiffs({
         }))}
         options={{ theme: "pierre-dark", diffStyle: "unified" }}
         renderHeaderPrefix={(item) => (
-          <button data-diff-file-key={item.id} onClick={() => toggle(item.id)}>
+          <button
+            data-current-path="same.ts"
+            data-diff-file-key={item.id}
+            onClick={() => toggle(item.id)}
+          >
             Chevron
           </button>
         )}
@@ -138,6 +143,39 @@ describe("repeated diff blocks", () => {
       expect(body(2)?.textContent).toContain("second");
     });
 
+    const positionAt = (type: string) => {
+      const row = body(0)!.querySelector<HTMLElement>(
+        '[data-line][data-line-type="' + type + '"]',
+      )!;
+      const bounds = row.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(row);
+      const start = range.getBoundingClientRect();
+      let result: ReturnType<typeof sourcePosition> | undefined;
+      row.addEventListener(
+        "mousemove",
+        (event) => {
+          result = sourcePosition(event);
+        },
+        { once: true },
+      );
+      row.dispatchEvent(
+        new MouseEvent("mousemove", {
+          composed: true,
+          bubbles: true,
+          clientX: start.left + 2,
+          clientY: bounds.top + bounds.height / 2,
+        }),
+      );
+      return result;
+    };
+    expect(positionAt("change-deletion")).toBeNull();
+    expect(positionAt("change-addition")).toMatchObject({
+      path: "same.ts",
+      line: 1,
+      text: "first",
+      offset: 1,
+    });
     await click(blocks()[1]!.shadowRoot!.querySelector("[data-diffs-header]")!);
     await expectExpanded([true, false, true]);
     await click(blocks()[1]!.shadowRoot!.querySelector("[data-title] bdi")!);

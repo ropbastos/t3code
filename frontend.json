@@ -1,0 +1,5 @@
+{
+  "title": "Workspace tabs with TypeScript navigation",
+  "description": "Open files, diffs and pull requests as tabs beside the chat, with a file explorer, Ctrl+Tab through recent tabs and full-height thread details. Hover for TypeScript types and Command-click to jump to definitions, using each workspace's own TypeScript.",
+  "slug": "workspace-tabs"
+}
